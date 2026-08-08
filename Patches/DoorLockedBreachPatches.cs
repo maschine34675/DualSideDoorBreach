@@ -37,7 +37,7 @@ namespace DualSideDoorBreach.Patches
     internal sealed class MovementContextLockedBreachPatch : ModulePatch
     {
         private static readonly MethodInfo BreachStartMethod =
-            AccessTools.Method(typeof(MovementContext), "method_18");
+            AccessTools.Method(typeof(MovementContext), nameof(MovementContext.StartDoorBreak));
 
         private static readonly FieldInfo PlayerField =
             AccessTools.Field(typeof(MovementContext), "_player");

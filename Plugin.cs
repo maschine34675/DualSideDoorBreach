@@ -11,7 +11,7 @@ namespace DualSideDoorBreach
     {
         public const string PluginGuid = "com.maschine.DualSideDoorBreach";
         public const string PluginName = "maschine-DualSideDoorBreach";
-        public const string PluginVersion = "1.1.0";
+        public const string PluginVersion = "2.0.0";
 
         public static ManualLogSource Log;
         public static ConfigEntry<bool> Enabled;

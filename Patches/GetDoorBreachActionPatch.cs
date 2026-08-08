@@ -1,5 +1,6 @@
 using EFT;
 using EFT.Interactive;
+using EFT.UI;
 using HarmonyLib;
 using SPT.Reflection.Patching;
 using System.Reflection;
@@ -10,11 +11,14 @@ namespace DualSideDoorBreach.Patches
     {
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(GetActionsClass), "smethod_14");
+            return AccessTools.Method(
+                typeof(InteractionContextHelper),
+                nameof(InteractionContextHelper.GetAvailableActions),
+                new[] { typeof(GamePlayerOwner), typeof(Door) });
         }
 
         [PatchPostfix]
-        private static void Postfix(GamePlayerOwner owner, Door door, ActionsReturnClass __result)
+        private static void Postfix(GamePlayerOwner owner, Door door, AvailableInteractionState __result)
         {
             if (!Plugin.Enabled.Value || __result?.Actions == null)
                 return;

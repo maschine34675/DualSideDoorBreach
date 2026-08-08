@@ -1,3 +1,4 @@
+using Diz.LanguageExtensions;
 using EFT;
 using EFT.Interactive;
 using EFT.InventoryLogic;
@@ -69,23 +70,23 @@ namespace DualSideDoorBreach
             if (!MeetsSkillRequirement(player, door))
                 return false;
 
-            GStruct154<GClass3408> discardResult = default;
+            OperationResult<DiscardResult> discardResult = default;
             key.NumberOfUsages++;
 
             if (key.NumberOfUsages >= key.Template.MaximumNumberOfUsage
                 && key.Template.MaximumNumberOfUsage > 0)
             {
-                discardResult = InteractionsHandlerClass.Discard(
+                discardResult = ItemManipulator.Discard(
                     key.Item,
-                    (TraderControllerClass)key.Item.Parent.GetOwner(),
+                    (ItemController)key.Item.Parent.GetOwner(),
                     false);
 
                 if (discardResult.Failed)
                     return false;
             }
 
-            GClass3408 discardedItem = discardResult.Succeeded ? discardResult.Value : null;
-            var interactionResult = new KeyInteractionResultClass(key, discardedItem, true);
+            DiscardResult discardedItem = discardResult.Succeeded ? discardResult.Value : null;
+            var interactionResult = new UnlockResult(key, discardedItem, true);
             interactionResult.RaiseEvents(player.InventoryController, CommandStatus.Begin);
             interactionResult.RaiseEvents(player.InventoryController, CommandStatus.Succeed);
             return true;
