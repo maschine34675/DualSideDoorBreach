@@ -42,6 +42,11 @@ namespace DualSideDoorBreach.Patches
             if (!Plugin.Enabled.Value)
                 return true;
 
+            if (BreachRollContext.Active)
+                BreachRollContext.RollExecuted = true;
+            if (!BreachRollContext.HumanBreacher)
+                return true;
+
             if (!DoorBreachUtil.IsBreachAllowed(__instance))
             {
                 __result = false;

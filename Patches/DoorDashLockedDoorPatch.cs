@@ -63,7 +63,7 @@ namespace DualSideDoorBreach.Patches
             }
 
             if (!Plugin.AllowBreachWithoutKey.Value)
-                PendingKeyConsume.Set(__result, player);
+                PendingKeyConsume.Set(__result, player, boundToInteraction: false);
         }
     }
 }

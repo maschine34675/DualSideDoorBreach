@@ -2,6 +2,7 @@ using EFT;
 using EFT.Interactive;
 using HarmonyLib;
 using SPT.Reflection.Patching;
+using System;
 using System.Reflection;
 
 namespace DualSideDoorBreach.Patches
@@ -19,10 +20,24 @@ namespace DualSideDoorBreach.Patches
             return BreachStartMethod;
         }
 
+        [PatchPrefix]
+        private static void Prefix(MovementContext __instance)
+        {
+            if (!Plugin.Enabled.Value)
+                return;
+
+            var player = (Player)PlayerField.GetValue(__instance);
+            BreachRollContext.Begin(BreachAttemptService.IsHumanBreacher(player));
+        }
+
         [PatchPostfix]
         private static void Postfix(MovementContext __instance, WorldInteractiveObject interactive)
         {
             if (!Plugin.Enabled.Value)
+                return;
+            bool rollExecuted = BreachRollContext.RollExecuted;
+            BreachRollContext.End();
+            if (!rollExecuted)
                 return;
 
             var door = interactive as Door;
@@ -45,7 +60,7 @@ namespace DualSideDoorBreach.Patches
                     && !Plugin.AllowBreachWithoutKey.Value
                     && DoorKeyUtil.AppliesLockedKeyRule(door))
                 {
-                    PendingKeyConsume.Set(door, player);
+                    PendingKeyConsume.Set(door, player, boundToInteraction: true);
                 }
 
                 return;
@@ -53,6 +68,13 @@ namespace DualSideDoorBreach.Patches
 
             __instance.NextBreachResult = false;
             __instance.PlayerAnimatorSetKickSucceed(false);
+        }
+
+        [PatchFinalizer]
+        private static Exception Finalizer(Exception __exception)
+        {
+            BreachRollContext.End();
+            return __exception;
         }
     }
 }

@@ -1,6 +1,6 @@
 # maschine-DualSideDoorBreach
 
-Tarkov doors have opinions. Hinge side only. Swing into your face. Locked for no reason. This mod disagrees.
+Tushonka doors have opinions. Hinge side only. Swing into your face. Locked for no reason. This mod disagrees.
 
 Breach doors from **either side** and have them swing **away from you** instead of into your face or through the wall. Works with the normal F-menu breach action and with **[DoorDash](https://github.com/bmpq/spt-doordash)** sprint-ram breaching.
 
@@ -55,6 +55,7 @@ Vanilla only lets you breach from the hinge side and always kicks the door open 
 
 **Notes:**
 
+- The table shows the keys as they appear in the `.cfg` file; the in-game configuration manager (F12) shows friendlier display names for the same settings.
 - `Enabled` must be `true` for any of the mod's behaviour to apply.
 - `AdjustOpenDirection` controls swing correction; turn it off if you only want dual-side breaching without direction changes.
 - Locked doors **without** a `KeyId` (breach-only doors) are not treated as key-locked doors.
@@ -62,6 +63,7 @@ Vanilla only lets you breach from the hinge side and always kicks the door open 
 - `AllowBreachWithoutKey` only applies while `RequireMatchingKey` is `true`. While it is enabled, keys are **never consumed** by breaching (use the key to unlock normally instead), and DoorDash sprint-ram still requires the key so ramming cannot bypass the attempt mechanic.
 - With the default chances a keyless breach is guaranteed by the 5th kick (0.2 → 0.4 → 0.6 → 0.8 → 1.0).
 - Failed kicks play the vanilla hit animation, particle effect, and sound; the door simply stays shut.
+- Bots are unaffected: AI door behaviour stays fully vanilla — bots open and breach doors exactly as they would without the mod.
 
 ---
 
@@ -80,7 +82,7 @@ Fika replays every breach on every peer and recomputes the outcome locally. This
 Requirements for co-op raids:
 
 1. Install the mod on **every machine**, including the headless host (add it to the `required` list in `fika.jsonc` — peers without the mod compute vanilla outcomes and desync).
-2. The **Breach Attempts settings must be identical on all machines** — they feed the shared outcome calculation.
+2. Every setting that feeds the shared outcome must be **identical on all machines**: `Enabled`, `AllowNonBreachableDoors`, the Breach Attempts settings — and `RequireMatchingKey` while `AllowBreachWithoutKey` is enabled. (`AdjustOpenDirection`, `ConsumeKeyOnBreach` and the `DoorDash` toggle are local-only and may differ.)
 3. DoorDash sprint-rams bypass the breach interaction Fika replicates; whether rams sync in co-op is up to DoorDash, not this mod.
 
 Known limitation: a player reconnecting mid-raid starts with fresh attempt counters, so a door that was mid-sequence may need a different number of kicks on their client until it is breached once.

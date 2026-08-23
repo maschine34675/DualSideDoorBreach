@@ -84,17 +84,21 @@ namespace DualSideDoorBreach
     }
     internal static class PendingKeyConsume
     {
-        private const float ValidSeconds = 10f;
+        private const float ValidSeconds = 3f;
 
         private static Door _door;
         private static Player _player;
         private static float _setTime;
+        private static int _setFrame;
+        private static bool _boundToInteraction;
 
-        public static void Set(Door door, Player player)
+        public static void Set(Door door, Player player, bool boundToInteraction)
         {
             _door = door;
             _player = player;
             _setTime = Time.realtimeSinceStartup;
+            _setFrame = Time.frameCount;
+            _boundToInteraction = boundToInteraction;
         }
 
         public static bool TryTake(Door door, out Player player)
@@ -103,7 +107,12 @@ namespace DualSideDoorBreach
             if (_door == null || !ReferenceEquals(_door, door))
                 return false;
 
-            if (Time.realtimeSinceStartup - _setTime <= ValidSeconds)
+            bool fresh = Time.realtimeSinceStartup - _setTime <= ValidSeconds;
+            bool owned = _boundToInteraction
+                ? ReferenceEquals(_player?.MovementContext?.InteractionInfo.WorldInteractiveObject, door)
+                : Time.frameCount - _setFrame <= 1;
+
+            if (fresh && owned)
                 player = _player;
 
             _door = null;

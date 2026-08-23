@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.1] - 2026-08-20
+
+### Changed
+
+- Config menu polish: every setting now shows a human-readable display name and a deliberate order in the configuration manager (F12). Keys and sections in the .cfg file are unchanged - existing config files keep working as-is.
+
+### Fixed
+
+- Bots keep vanilla breach behaviour. The always-succeed breach roll now only applies to human breaches; previously AI bots passed every roll too and kicked doors to pieces that they would normally have opened by the handle (including doors the map marks as non-breachable). Solo and Fika alike.
+- Key consumption is now bound to the breaching player's own live door interaction, and the pending marker expires after 3 s instead of 10 s. An aborted breach (e.g. dying mid-kick) can no longer consume a key charge when a teammate breaches the same door shortly afterwards.
+- The multi-attempt roll no longer runs — and can no longer arm key consumption — when another gate skipped the breach start.
+
+### Documentation
+
+- The Fika co-op parity list now names every setting that feeds the shared outcome calculation (`Enabled`, `AllowNonBreachableDoors`, the Breach Attempts settings, and `RequireMatchingKey` while keyless mode is on) and marks `AdjustOpenDirection`, `ConsumeKeyOnBreach` and `DoorDash` as local-only.
+
+## [2.0.0] - 2026-08-13
+
+### Changed
+
+- Ported to SPT 4.1 (updated game API bindings; the port itself changes no gameplay).
+- Public texts updated for the Escape from Tushonka rebrand.
+
 ## [1.1.0] - 2026-07-16
 
 ### Added
