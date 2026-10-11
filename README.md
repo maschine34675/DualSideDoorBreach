@@ -25,7 +25,7 @@ Vanilla only lets you breach from the hinge side and always kicks the door open 
 ## Requirements
 
 - SPT with BepInEx
-- **Optional:** [DoorDash](https://github.com/bmpq/spt-doordash) (`com.tarkin.doordash`) — soft dependency; compatibility patches apply automatically when DoorDash is installed
+- **Optional:** [DoorDash](https://github.com/bmpq/spt-doordash) (`com.tarkin.doordash`) — not required; the compatibility patches apply automatically when DoorDash is installed. Tested with DoorDash 1.2.0 on SPT 4.1
 
 ---
 
@@ -69,8 +69,8 @@ Vanilla only lets you breach from the hinge side and always kicks the door open 
 
 ## Compatibility
 
-- **DoorDash** — supported via optional patches (`WillDoorSwingTowardsPlayer`, locked-door ram). A harmless cleanup warning from DoorDash at raid end (`RaycastBreacher` / `LocalPlayer`) is unrelated to this mod.
-- Does not modify DoorDash itself; all compat logic lives in DualSideDoorBreach.
+- **DoorDash** (optional) — sprint rams work from both sides of a door, and a rammed door swings away from you. If you enable DoorDash's own `Breach Locked` option, rammed locked doors follow this mod's key rules. Tested with DoorDash 1.2.0 on SPT 4.1.
+- Does not modify DoorDash itself; all compatibility logic lives in DualSideDoorBreach. If a DoorDash update changes the parts this mod hooks into, this mod keeps working and logs a warning that starts with `DoorDash` and names the installed DoorDash version — please include that line when reporting it.
 
 ### Fika co-op
 
@@ -83,7 +83,7 @@ Requirements for co-op raids:
 
 1. Install the mod on **every machine**, including the headless host (add it to the `required` list in `fika.jsonc` — peers without the mod compute vanilla outcomes and desync).
 2. Every setting that feeds the shared outcome must be **identical on all machines**: `Enabled`, `AllowNonBreachableDoors`, the Breach Attempts settings — and `RequireMatchingKey` while `AllowBreachWithoutKey` is enabled. (`AdjustOpenDirection`, `ConsumeKeyOnBreach` and the `DoorDash` toggle are local-only and may differ.)
-3. DoorDash sprint-rams bypass the breach interaction Fika replicates; whether rams sync in co-op is up to DoorDash, not this mod.
+3. DoorDash sprint-rams bypass the breach interaction Fika replicates; whether rams sync in co-op is up to DoorDash, not this mod. DoorDash can also knock a breached door off its frame at random (1 % by default), and it decides that separately on each machine; set its `Chance To Dislodge On Breach` to `0` on all machines if door states have to match.
 
 Known limitation: a player reconnecting mid-raid starts with fresh attempt counters, so a door that was mid-sequence may need a different number of kicks on their client until it is breached once.
 

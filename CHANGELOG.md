@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [2.0.2]
+
+### Forge version notes
+
+- DoorDash 1.2.0 is supported again: you can sprint-ram doors from both sides. If you enabled DoorDash's own "Breach Locked" option, rammed locked doors follow this mod's key rules again.
+- Nothing to do on your side. Settings and config files are unchanged.
+
+### Fixed
+
+- The DoorDash compatibility patches now bind to DoorDash 1.2.0, which renamed a parameter of its swing check and made that method static. With DoorDash 1.2.0 installed, the previous version logged an error at startup, sprint rams stayed limited to DoorDash's own one-side rule, and this mod's key rules were not applied to sprint rams on locked doors. Breaching through the F menu was not affected.
+- A DoorDash compatibility patch that cannot be applied no longer interrupts this mod's startup or the other compatibility patch. The mod logs a warning naming the installed DoorDash version and file (SPT's patch loader additionally writes its own error line), and removes the rejected patch again so it cannot make another mod's patch of the same method fail.
+
+### Changed
+
+- The startup log now names the DoorDash version, file and method the compatibility patch was applied to. The compatibility patch also accepts the method signature used by DoorDash builds before 1.2.0.
+
 ## [2.0.1] - 2026-08-20
 
 ### Changed

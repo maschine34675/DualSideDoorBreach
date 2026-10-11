@@ -2,6 +2,7 @@ using EFT;
 using EFT.Interactive;
 using HarmonyLib;
 using SPT.Reflection.Patching;
+using System;
 using System.Reflection;
 using UnityEngine;
 
@@ -28,14 +29,29 @@ namespace DualSideDoorBreach.Patches
             _targetMethod = AccessTools.Method(breacherType, "GetBreachableDoorInFrontOfPlayer",
                 new[] { typeof(Vector3) });
             _playerField = AccessTools.Field(breacherType, "player");
-
-            if (_targetMethod == null || _playerField == null)
+            if (_targetMethod == null
+                || _playerField == null
+                || _targetMethod.IsStatic
+                || !(_targetMethod is MethodInfo query && query.ReturnType == typeof(Door))
+                || _playerField.IsStatic
+                || !typeof(Player).IsAssignableFrom(_playerField.FieldType))
             {
-                Plugin.Log.LogWarning("DoorDash compatibility: GetBreachableDoorInFrontOfPlayer was not found.");
+                Plugin.Log.LogWarning($"DoorDash {DoorDashCompat.InstalledVersion}: the sprint-ram door query was not found in the expected shape; sprint rams on key-locked doors follow DoorDash's own rules.");
                 return;
             }
 
-            new DoorDashLockedDoorPatch().Enable();
+            var patch = new DoorDashLockedDoorPatch();
+            try
+            {
+                patch.Enable();
+            }
+            catch (Exception ex)
+            {
+                DoorDashCompat.RemoveFailedPatch(patch);
+                Plugin.Log.LogWarning($"DoorDash {DoorDashCompat.InstalledVersion}: could not patch the sprint-ram door query ({ex.GetBaseException().Message}); sprint rams on key-locked doors follow DoorDash's own rules.");
+                return;
+            }
+
             _isApplied = true;
             Plugin.Log.LogInfo("DoorDash locked-door key compatibility patch applied.");
         }
@@ -55,7 +71,7 @@ namespace DualSideDoorBreach.Patches
                 return;
             if (string.IsNullOrEmpty(__result.KeyId))
                 return;
-            var player = (Player)_playerField.GetValue(__instance);
+            var player = __instance != null ? _playerField.GetValue(__instance) as Player : null;
             if (!DoorKeyUtil.HasMatchingKeyAndSkill(__result, player))
             {
                 __result = null;
