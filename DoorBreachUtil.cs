@@ -6,17 +6,18 @@ namespace DualSideDoorBreach
 {
     internal static class DoorBreachUtil
     {
-        public static bool IsBreachOnlyInteractionDoor(Door door)
+        public static EDoorState RealState(Door door)
         {
-            return door != null && IsBreachOnlyInteractionDoor(door, door.DoorState);
+            EDoorState state = door.DoorState;
+            return state == EDoorState.Interacting ? door.FallbackState : state;
         }
-        public static bool IsBreachOnlyInteractionDoor(Door door, EDoorState effectiveState)
+        public static bool IsBreachOnlyInteractionDoor(Door door, EDoorState state)
         {
             if (door == null)
                 return false;
 
             if (door.CanInteractWithBreach
-                && effectiveState == EDoorState.Locked
+                && state == EDoorState.Locked
                 && string.IsNullOrEmpty(door.KeyId))
             {
                 return true;
@@ -27,26 +28,13 @@ namespace DualSideDoorBreach
 
             return door.CanInteractWithBreach || door.CanBeBreached;
         }
-        public static bool AllowsInteractionRaycast(WorldInteractiveObject worldObject)
-        {
-            if (worldObject == null)
-                return false;
 
-            if (!Plugin.Enabled.Value)
-                return worldObject.Operatable;
-
-            if (worldObject.Operatable)
-                return true;
-
-            return IsBreachOnlyInteractionDoor(worldObject as Door);
-        }
-
-        public static bool IsBreachAllowed(Door door)
+        public static bool IsBreachAllowed(Door door, EDoorState state)
         {
             if (Plugin.AllowNonBreachableDoors.Value)
                 return door.CanInteractWithBreach || door.Operatable;
 
-            if (IsBreachOnlyInteractionDoor(door))
+            if (IsBreachOnlyInteractionDoor(door, state))
                 return true;
 
             if (!door.Operatable)
@@ -54,75 +42,73 @@ namespace DualSideDoorBreach
 
             return door.CanInteractWithBreach;
         }
-
-        public static bool IsBreachActionAvailable(GamePlayerOwner owner, Door door)
+        public static bool IsBreachActionAvailable(GamePlayerOwner owner, Door door, EDoorState state)
         {
-            if (!IsBreachAllowed(door))
+            Player player = owner.Player;
+            if (player == null || !IsBreachAllowed(door, state))
                 return false;
 
-            if (!EvaluateIsBreachAngle(door, owner.Player.Position))
+            if (IsProneBreachBlocked(player.MovementContext.CurrentState.Name))
                 return false;
 
-            if (IsProneBreachBlocked(owner.Player.MovementContext.CurrentState.Name))
-                return false;
-
-            return DoorKeyUtil.PlayerCanBreachLockedDoor(owner, door);
+            return DoorKeyUtil.PlayerCanBreachLockedDoor(door, player);
         }
-        public static bool EvaluateIsBreachAngle(Door door, Vector3 yourPosition)
+        public static bool ShouldReverseBreachDirection(Door door, Vector3 kickerPosition, EDoorState state)
         {
-            if (!IsBreachAllowed(door))
+            if (IsBreachOnlyInteractionDoor(door, state))
                 return false;
-
-            if (IsBreachOnlyInteractionDoor(door))
-                return VanillaIsBreachAngle(door, yourPosition);
-
-            return true;
+            return !(door.Operatable && door.IsOnBreachSide(kickerPosition));
         }
-
-        public static bool VanillaIsBreachAngle(Door door, Vector3 yourPosition)
+        public static bool CanRam(Door door, Player player, Vector3 from, EDoorState state)
         {
-            var toPlayer = door.transform.TransformPoint(door.viewTarget1) - yourPosition;
-            var shutForward = door.GetDoorRotation(door.GetAngle(EDoorState.Shut))
-                * WorldInteractiveObject.GetRotationAxis(door.DoorForward, door.transform);
-
-            var toPlayerXZ = new Vector2(toPlayer.x, toPlayer.z).normalized;
-            var shutXZ = new Vector2(shutForward.x, shutForward.z).normalized;
-
-            return Mathf.Abs(Vector2.Dot(toPlayerXZ, shutXZ))
-                < EFTHardSettings.Instance.DOOR_BREACH_THRESHOLD;
-        }
-
-        public static bool ShouldReverseBreachDirection(Door door, Vector3 yourPosition)
-        {
-            if (IsBreachOnlyInteractionDoor(door))
+            if (state != EDoorState.Shut && state != EDoorState.Locked)
                 return false;
+            if (door.NoInteractionsAllowed
+                || door.specificInteractionContext != ESpecificInteractionContext.None
+                || IsNotAHingedDoor(door)
+                || !IsBreachAllowed(door, state)
+                || IgnoresKick(door))
+            {
+                return false;
+            }
 
-            return !VanillaBreachWouldSucceed(door, yourPosition);
-        }
-        public static bool VanillaBreachSuccessRoll(Door door, Vector3 yourPosition)
-        {
-            var toPlayer = door.transform.TransformPoint(door.viewTarget1) - yourPosition;
-            var shutForward = door.GetDoorRotation(door.GetAngle(EDoorState.Shut))
-                * WorldInteractiveObject.GetRotationAxis(door.DoorForward, door.transform);
-            var openForward = door.GetDoorRotation(door.GetAngle(EDoorState.Open))
-                * WorldInteractiveObject.GetRotationAxis(door.DoorForward, door.transform);
-            var swingHint = shutForward + openForward;
-
-            var toPlayerXZ = new Vector2(toPlayer.x, toPlayer.z).normalized;
-            var swingHintXZ = new Vector2(swingHint.x, swingHint.z).normalized;
-
-            return Vector2.Dot(toPlayerXZ, swingHintXZ) > 0f;
+            bool breachOnly = IsBreachOnlyInteractionDoor(door, state);
+            if (state == EDoorState.Locked
+                && !string.IsNullOrEmpty(door.KeyId)
+                && !CanRamKeyLocked(door, player, breachOnly))
+            {
+                return false;
+            }
+            if (breachOnly)
+                return door.CanInteractWithBreach && door.IsOnBreachSide(from) && door.IsBreachAngle(from);
+            return !ShouldReverseBreachDirection(door, from, state)
+                || (Plugin.AdjustOpenDirection.Value && Plugin.WrongSideKicksNeeded.Value <= 1);
         }
 
-        public static bool VanillaBreachWouldSucceed(Door door, Vector3 yourPosition)
+        private static bool CanRamKeyLocked(Door door, Player player, bool breachOnly)
         {
-            if (IsBreachOnlyInteractionDoor(door))
-                return VanillaBreachSuccessRoll(door, yourPosition);
-
-            if (!door.Operatable)
+            if (!Plugin.RamKeyLockedDoors.Value)
                 return false;
+            if (!Plugin.RequireKeyForLockedBreach.Value)
+                return true;
+            if (Plugin.AllowBreachWithoutKey.Value)
+                return breachOnly || Plugin.NoKeyBaseChance.Value >= 1f;
 
-            return VanillaBreachSuccessRoll(door, yourPosition);
+            return DoorKeyUtil.HasKeyFor(door, player);
+        }
+        public static bool IgnoresKick(Door door)
+        {
+            if (door._waitingServerMotionStart)
+                return true;
+
+            WorldInteractiveObject.InteractionState motion = door._interaction;
+            return motion != null && motion.ResultState == EDoorState.Breaching && !motion.Break;
+        }
+        private static bool IsNotAHingedDoor(Door door)
+        {
+            return door.TryCast<KeycardDoor>() != null
+                || door.TryCast<SlidingDoor>() != null
+                || door.TryCast<DoorSwitch>() != null;
         }
 
         public static bool IsProneBreachBlocked(EPlayerState playerState)
@@ -130,11 +116,6 @@ namespace DualSideDoorBreach
             return playerState == EPlayerState.ProneIdle
                 || playerState == EPlayerState.ProneMove
                 || playerState == EPlayerState.Prone2Stand;
-        }
-
-        public static Player ResolveLocalPlayer(IPlayer interactingPlayer)
-        {
-            return (interactingPlayer as Player) ?? GamePlayerOwner.MyPlayer;
         }
     }
 }

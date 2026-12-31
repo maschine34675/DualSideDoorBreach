@@ -7,6 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-31
+
+### Forge version notes
+
+- This version is for SPT 5.0. On SPT 4.1 stay on 2.0.2.
+- Breaching through the F menu works as before: both sides, the swing away from you, one-way doors, key rules, wrong-side kicks and keyless attempts.
+- New: sprint into a closed door to ram it open. This is the sprint ram known from DoorDash, now part of this mod, because DoorDash has no release for SPT 5.0. It is on by default; you find it under Sprint Ram in the F12 menu. Key-locked doors are only rammed if you turn that on there.
+- The old DoorDash setting is removed; all other settings and config keys are unchanged.
+
+### Added
+
+- Sprint ram: sprinting into a closed door rams it open without stopping for a kick. It costs a hit to the left arm (10 on a wooden door, doubled by a metal door and doubled again by a locked one, with the game's chance of a fracture), a jolt, half a second of daze and the stamina of a kick. It makes the same noise call as a kick, so bots should hear it; that is not tested with bots yet.
+- A ram opens a door only where a single kick from the same spot is certain to open it: normal doors from both sides, one-way breach doors from their breach side at the angle a kick needs, and from the wrong side only while `WrongSideKicksNeeded` is `1` and `AdjustOpenDirection` is on. Keycard doors, sliding doors, doors moved by a switch and doors the game offers no kick for are never rammed.
+- Key-locked doors are rammed only with the new setting `RamKeyLockedDoors`, which is off by default so that a sprint cannot spend a key charge by accident. `RequireMatchingKey` and `ConsumeKeyOnBreach` apply to a ram as they do to a kick. While `AllowBreachWithoutKey` is on, key-locked doors are not rammed, because every kick is a roll then; the exception is `NoKeyBaseChance` at `1`.
+- New settings in the section `Sprint Ram`: `SprintRam`, `RamKeyLockedDoors`, `RamDamage`, `RamImpactEffect`, `RamMinSpeed`, `RamReach`.
+- In Fika co-op the ram travels as an ordinary door interaction of the ramming player. The rammer's machine decides, the others open the door. Not tested in a co-op raid yet.
+- The idea and the feel of the ram come from DoorDash by tarkin (MIT), see `THIRD-PARTY-NOTICES.md`. Doors that fly off their frame are not taken over.
+
+### Changed
+
+- Ported to SPT 5.0 (EFT 1.3.5 on IL2CPP, BepInEx 6, .NET 10). The mod requires SPT 5.0.0 or newer.
+- Using up a key charge on a breach follows the game's own rules of this version, including perks that can save the charge; the game's notice for a saved charge is shown.
+- A door that can only be breached and is not operatable still gets its action menu. The mod now achieves this without rewriting game code: the door counts as operatable only while the game checks what you are looking at.
+
+### Removed
+
+- The compatibility patches for DoorDash and the `DoorDash` setting in the `Compatibility` section. The sprint ram they served is part of this mod now. The last version that works together with DoorDash is 2.0.2 for SPT 4.1.
+- The SPT 4.1 build. The last version for SPT 4.1 is 2.0.2 (tag `v2.0.2`).
+
+### Fixed
+
+- Pending key consumption now requires the same living local player body and raid that earned the kick. Death, body replacement (including Redeploy), raid end and an aborted interaction discard the pending action, even if no further door callback arrives. Delayed callbacks from a retired body cannot replace the successor's pending action. Normal keyed kicks remain unchanged.
+
+### Development
+
+- The build copies the DLL into the game only with `-p:Deploy50=true`; `-p:SkipPackaging=true` skips the release ZIP.
+
 ## [2.0.2]
 
 ### Forge version notes

@@ -1,4 +1,5 @@
 using EFT.Interactive;
+using UnityEngine;
 
 namespace DualSideDoorBreach
 {
@@ -6,11 +7,43 @@ namespace DualSideDoorBreach
     {
         public static bool Active { get; private set; }
         public static bool ReverseDirection { get; private set; }
+        public static bool WithoutKicker { get; set; }
+        public static bool RamSwingStarted { get; private set; }
 
-        public static void Begin(Door door, UnityEngine.Vector3 yourPosition)
+        private static Door _rammedDoor;
+        private static Vector3 _rammerPosition;
+        public static void BeginRam(Door door, Vector3 rammerPosition)
         {
+            _rammedDoor = door;
+            _rammerPosition = rammerPosition;
+            RamSwingStarted = false;
+        }
+        public static void ExpectRam()
+        {
+            RamSwingStarted = false;
+        }
+        public static void NoteKickSwing()
+        {
+            if (!ReferenceEquals(_rammedDoor, null))
+                RamSwingStarted = true;
+        }
+
+        public static void EndRam()
+        {
+            _rammedDoor = null;
+        }
+
+        public static bool TryGetRammer(Door door, out Vector3 position)
+        {
+            position = _rammerPosition;
+            return !ReferenceEquals(_rammedDoor, null) && GameRef.Same(_rammedDoor, door);
+        }
+
+        public static void Begin(Door door, Vector3 kickerPosition)
+        {
+            ReverseDirection = DoorBreachUtil.ShouldReverseBreachDirection(
+                door, kickerPosition, DoorBreachUtil.RealState(door));
             Active = true;
-            ReverseDirection = DoorBreachUtil.ShouldReverseBreachDirection(door, yourPosition);
         }
 
         public static void End()

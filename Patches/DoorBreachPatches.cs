@@ -1,6 +1,7 @@
+using EFT;
 using EFT.Interactive;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using System;
 using System.Reflection;
 using UnityEngine;
@@ -11,79 +12,67 @@ namespace DualSideDoorBreach.Patches
     {
         protected override MethodBase GetTargetMethod()
         {
-            return typeof(Door).GetMethod(nameof(Door.IsBreachAngle),
-                BindingFlags.Public | BindingFlags.Instance);
+            return AccessTools.Method(typeof(Door), nameof(Door.IsBreachAngle), new[] { typeof(Vector3) });
         }
 
         [PatchPrefix]
-        private static bool Prefix(Door __instance, Vector3 yourPosition, ref bool __result)
+        private static bool Prefix(Door __instance, ref bool __result)
         {
-            if (!Plugin.Enabled.Value)
-                return true;
-
-            __result = DoorBreachUtil.EvaluateIsBreachAngle(__instance, yourPosition);
-            return false;
-        }
-    }
-    internal sealed class DoorBreachSuccessRollPatch : ModulePatch
-    {
-        protected override MethodBase GetTargetMethod()
-        {
-            return typeof(Door).GetMethod(nameof(Door.BreachSuccessRoll),
-                BindingFlags.Public | BindingFlags.Instance,
-                null,
-                new[] { typeof(Vector3) },
-                null);
-        }
-
-        [PatchPrefix]
-        private static bool Prefix(Door __instance, Vector3 yourPosition, ref bool __result)
-        {
-            if (!Plugin.Enabled.Value)
-                return true;
-
-            if (BreachRollContext.Active)
-                BreachRollContext.RollExecuted = true;
-            if (!BreachRollContext.HumanBreacher)
-                return true;
-
-            if (!DoorBreachUtil.IsBreachAllowed(__instance))
+            try
             {
-                __result = false;
+                if (!Plugin.Enabled.Value)
+                    return true;
+
+                EDoorState state = DoorBreachUtil.RealState(__instance);
+                if (!DoorBreachUtil.IsBreachAllowed(__instance, state))
+                {
+                    __result = false;
+                    return false;
+                }
+
+                if (DoorBreachUtil.IsBreachOnlyInteractionDoor(__instance, state))
+                    return true;
+
+                __result = true;
                 return false;
             }
-
-            if (DoorBreachUtil.IsBreachOnlyInteractionDoor(__instance))
+            catch (Exception ex)
             {
-                __result = DoorBreachUtil.VanillaBreachSuccessRoll(__instance, yourPosition);
-                return false;
+                PatchGuard.Report(nameof(DoorIsBreachAnglePatch), ex);
+                return true;
             }
-            __result = true;
-            return false;
         }
     }
     internal sealed class DoorKickOpenVectorPatch : ModulePatch
     {
         protected override MethodBase GetTargetMethod()
         {
-            return typeof(Door).GetMethod(nameof(Door.KickOpen),
-                BindingFlags.Public | BindingFlags.Instance,
-                null,
-                new[] { typeof(Vector3), typeof(bool) },
-                null);
+            return AccessTools.Method(typeof(Door), nameof(Door.KickOpen), new[] { typeof(Vector3), typeof(bool) });
         }
 
-        [HarmonyBefore(DoorDashCompat.PluginGuid)]
         [PatchPrefix]
         private static void Prefix(Door __instance, Vector3 yourPosition)
         {
-            if (!Plugin.Enabled.Value)
-                return;
+            try
+            {
+                if (!Plugin.Enabled.Value)
+                    return;
+                bool startedByBot = BreachAttemptService.TakeStartedByBot(__instance);
 
-            if (Plugin.AdjustOpenDirection.Value)
-                BreachKickContext.Begin(__instance, yourPosition);
-            if (PendingKeyConsume.TryTake(__instance, out var breacher))
-                DoorKeyUtil.TryConsumeKeyForBreach(__instance, breacher);
+                if (Plugin.AdjustOpenDirection.Value && !startedByBot)
+                {
+                    if (!BreachKickContext.WithoutKicker)
+                        BreachKickContext.Begin(__instance, yourPosition);
+                    else if (BreachKickContext.TryGetRammer(__instance, out Vector3 rammer))
+                        BreachKickContext.Begin(__instance, rammer);
+                }
+                if (PendingKeyConsume.TryTake(__instance, out Player breacher))
+                    DoorKeyUtil.ConsumeKeyForBreach(__instance, breacher);
+            }
+            catch (Exception ex)
+            {
+                PatchGuard.Report(nameof(DoorKickOpenVectorPatch), ex);
+            }
         }
 
         [PatchPostfix]
@@ -99,33 +88,37 @@ namespace DualSideDoorBreach.Patches
             return __exception;
         }
     }
-    internal sealed class DoorKickOpenBoolPatch : ModulePatch
+    internal sealed class DoorKickOpenWithoutKickerPatch : ModulePatch
     {
         protected override MethodBase GetTargetMethod()
         {
-            return typeof(Door).GetMethod(nameof(Door.KickOpen),
-                BindingFlags.Public | BindingFlags.Instance,
-                null,
-                new[] { typeof(bool) },
-                null);
+            return AccessTools.Method(typeof(Door), nameof(Door.KickOpen), new[] { typeof(bool) });
         }
 
         [PatchPrefix]
-        private static bool Prefix(Door __instance, bool confirmed)
+        private static void Prefix()
         {
-            if (!Plugin.Enabled.Value || !Plugin.AdjustOpenDirection.Value)
-                return true;
+            BreachKickContext.WithoutKicker = true;
+        }
 
-            var player = __instance.InteractingPlayer;
-            var position = player != null ? player.Position : __instance.transform.position;
-            __instance.KickOpen(position, confirmed);
-            return false;
+        [PatchPostfix]
+        private static void Postfix()
+        {
+            BreachKickContext.WithoutKicker = false;
+        }
+
+        [PatchFinalizer]
+        private static Exception Finalizer(Exception __exception)
+        {
+            BreachKickContext.WithoutKicker = false;
+            return __exception;
         }
     }
     internal sealed class DoorInitSmoothOpenPatch : ModulePatch
     {
-        private static readonly MethodInfo InitSmoothOpenMethod =
-            AccessTools.Method(
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(
                 typeof(WorldInteractiveObject.InteractionState),
                 nameof(WorldInteractiveObject.InteractionState.InitSmoothOpen),
                 new[]
@@ -136,21 +129,16 @@ namespace DualSideDoorBreach.Patches
                     typeof(AnimationCurve),
                     typeof(bool)
                 });
-
-        protected override MethodBase GetTargetMethod()
-        {
-            return InitSmoothOpenMethod;
         }
 
         [PatchPrefix]
         private static void Prefix(EDoorState state, ref float resultAngle)
         {
-            if (!Plugin.Enabled.Value || !Plugin.AdjustOpenDirection.Value)
+            if (state != EDoorState.Breaching)
                 return;
-
-            if (!BreachKickContext.Active || state != EDoorState.Breaching || !BreachKickContext.ReverseDirection)
+            BreachKickContext.NoteKickSwing();
+            if (!BreachKickContext.Active || !BreachKickContext.ReverseDirection)
                 return;
-
             resultAngle = -resultAngle;
         }
     }

@@ -1,19 +1,17 @@
+using Comfort.Common;
 using EFT;
 using EFT.Interactive;
-using System.Runtime.CompilerServices;
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace DualSideDoorBreach
 {
     internal static class BreachAttemptService
     {
-        private sealed class AttemptState
-        {
-            public int Count;
-        }
-
-        private static readonly ConditionalWeakTable<Door, AttemptState> States =
-            new ConditionalWeakTable<Door, AttemptState>();
+        private static readonly Dictionary<IntPtr, int> Attempts = new Dictionary<IntPtr, int>();
+        private static readonly HashSet<IntPtr> BotBreaches = new HashSet<IntPtr>();
+        private static GameWorld _world;
         public static bool IsHumanBreacher(Player player)
         {
             if (player == null)
@@ -25,36 +23,75 @@ namespace DualSideDoorBreach
             return player.Profile?.Info?.GroupId == "Fika";
         }
 
-        public static bool RollAttempt(Door door, Player player, Vector3 interactionPosition)
+        public static bool RollAttempt(Door door, Player player, Vector3 interactionPosition, EDoorState state)
         {
             bool wrongSideGate = Plugin.WrongSideKicksNeeded.Value > 1
-                && DoorBreachUtil.ShouldReverseBreachDirection(door, interactionPosition);
+                && DoorBreachUtil.ShouldReverseBreachDirection(door, interactionPosition, state);
 
             bool noKeyGate = Plugin.AllowBreachWithoutKey.Value
                 && Plugin.RequireKeyForLockedBreach.Value
-                && DoorKeyUtil.IsLockedBreachTarget(door)
+                && state == EDoorState.Locked
                 && !string.IsNullOrEmpty(door.KeyId);
 
             if (!wrongSideGate && !noKeyGate)
                 return true;
 
-            var state = States.GetOrCreateValue(door);
-            state.Count++;
+            FollowWorld();
+            IntPtr key = door.Pointer;
+            Attempts.TryGetValue(key, out int count);
+            count++;
+            Attempts[key] = count;
 
-            if (wrongSideGate && state.Count < Plugin.WrongSideKicksNeeded.Value)
+            if (wrongSideGate && count < Plugin.WrongSideKicksNeeded.Value)
                 return false;
 
             if (noKeyGate)
             {
                 float chance = Mathf.Min(1f,
-                    Plugin.NoKeyBaseChance.Value + Plugin.NoKeyChanceIncrease.Value * (state.Count - 1));
+                    Plugin.NoKeyBaseChance.Value + Plugin.NoKeyChanceIncrease.Value * (count - 1));
 
-                if (Hash01(door.Id, player.ProfileId, state.Count) >= chance)
+                if (Hash01(door.Id, player.ProfileId, count) >= chance)
                     return false;
             }
 
-            States.Remove(door);
+            Attempts.Remove(key);
             return true;
+        }
+        public static void NoteBreachStart(Door door, bool human)
+        {
+            FollowWorld();
+            if (human)
+                BotBreaches.Remove(door.Pointer);
+            else
+                BotBreaches.Add(door.Pointer);
+        }
+
+        public static bool TakeStartedByBot(Door door)
+        {
+            return BotBreaches.Count > 0 && BotBreaches.Remove(door.Pointer);
+        }
+        public static void DropIfWorldGone()
+        {
+            FollowWorld();
+        }
+
+        private static void FollowWorld()
+        {
+            GameWorld world = CurrentWorld();
+            if (GameRef.Same(_world, world))
+                return;
+
+            _world = world;
+            Attempts.Clear();
+            BotBreaches.Clear();
+        }
+
+        private static GameWorld CurrentWorld()
+        {
+            if (!Singleton<GameWorld>.Instantiated)
+                return null;
+            GameWorld world = Singleton<GameWorld>.Instance;
+            return world != null ? world : null;
         }
         private static float Hash01(string doorId, string profileId, int attempt)
         {
@@ -80,44 +117,6 @@ namespace DualSideDoorBreach
 
                 return (hash ^ 0x7Cu) * 16777619u;
             }
-        }
-    }
-    internal static class PendingKeyConsume
-    {
-        private const float ValidSeconds = 3f;
-
-        private static Door _door;
-        private static Player _player;
-        private static float _setTime;
-        private static int _setFrame;
-        private static bool _boundToInteraction;
-
-        public static void Set(Door door, Player player, bool boundToInteraction)
-        {
-            _door = door;
-            _player = player;
-            _setTime = Time.realtimeSinceStartup;
-            _setFrame = Time.frameCount;
-            _boundToInteraction = boundToInteraction;
-        }
-
-        public static bool TryTake(Door door, out Player player)
-        {
-            player = null;
-            if (_door == null || !ReferenceEquals(_door, door))
-                return false;
-
-            bool fresh = Time.realtimeSinceStartup - _setTime <= ValidSeconds;
-            bool owned = _boundToInteraction
-                ? ReferenceEquals(_player?.MovementContext?.InteractionInfo.WorldInteractiveObject, door)
-                : Time.frameCount - _setFrame <= 1;
-
-            if (fresh && owned)
-                player = _player;
-
-            _door = null;
-            _player = null;
-            return player != null;
         }
     }
 }

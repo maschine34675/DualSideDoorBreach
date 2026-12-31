@@ -2,13 +2,16 @@ using EFT;
 using EFT.Interactive;
 using EFT.UI;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
+using System;
 using System.Reflection;
 
 namespace DualSideDoorBreach.Patches
 {
     internal sealed class GetDoorBreachActionPatch : ModulePatch
     {
+        private const string BreachActionName = "Breach";
+
         protected override MethodBase GetTargetMethod()
         {
             return AccessTools.Method(
@@ -20,33 +23,43 @@ namespace DualSideDoorBreach.Patches
         [PatchPostfix]
         private static void Postfix(GamePlayerOwner owner, Door door, AvailableInteractionState __result)
         {
-            if (!Plugin.Enabled.Value || __result?.Actions == null)
-                return;
-
-            if (door.DoorState == EDoorState.Open)
-                return;
-
-            if (door.DoorState != EDoorState.Shut && door.DoorState != EDoorState.Locked)
-                return;
-
-            foreach (var action in __result.Actions)
+            try
             {
-                if (action.Name != "Breach")
-                    continue;
+                if (!Plugin.Enabled.Value || __result == null || owner == null || door == null)
+                    return;
 
-                if (DoorBreachUtil.IsBreachOnlyInteractionDoor(door))
+                EDoorState state = door.DoorState;
+                if (state != EDoorState.Shut && state != EDoorState.Locked)
+                    return;
+
+                var actions = __result.Actions;
+                if (actions == null)
+                    return;
+                for (int i = 0; i < actions.Count; i++)
                 {
-                    if (DoorKeyUtil.AppliesLockedKeyRule(door)
-                        && !DoorKeyUtil.PlayerCanBreachLockedDoor(owner, door))
+                    InteractionAction action = actions[i];
+                    if (action == null || action.Name != BreachActionName)
+                        continue;
+
+                    if (DoorBreachUtil.IsBreachOnlyInteractionDoor(door, state))
                     {
-                        action.Disabled = true;
+                        if (DoorKeyUtil.AppliesLockedKeyRule(door, state)
+                            && !DoorKeyUtil.PlayerCanBreachLockedDoor(door, owner.Player))
+                        {
+                            action.Disabled = true;
+                        }
+                    }
+                    else
+                    {
+                        action.Disabled = !DoorBreachUtil.IsBreachActionAvailable(owner, door, state);
                     }
 
                     break;
                 }
-
-                action.Disabled = !DoorBreachUtil.IsBreachActionAvailable(owner, door);
-                break;
+            }
+            catch (Exception ex)
+            {
+                PatchGuard.Report(nameof(GetDoorBreachActionPatch), ex);
             }
         }
     }
